@@ -1,0 +1,9 @@
+# Token personnel de l'API Bender — NE PAS VERSIONNER (exclu par .gitignore).
+# Récupérable sur https://bender.cozycloud.cc/ -> Profile -> "Personal API token".
+#
+# Copier ce fichier en « .bender-token » et y mettre le token :
+#     cp .bender-token.example .bender-token
+#
+# Les lignes vides et celles commençant par « # » sont ignorées ; la première
+# ligne restante est utilisée comme token.
+00000000-0000-0000-0000-000000000000

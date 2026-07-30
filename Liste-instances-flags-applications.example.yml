@@ -1,0 +1,86 @@
+# =============================================================================
+#  Instances / flags / applications à déployer  —  MODÈLE
+#  -----------------------------------------------------------------------
+#  Copier ce fichier pour créer sa propre configuration :
+#      cp Liste-instances-flags-applications.example.yml \
+#         Liste-instances-flags-applications.yml
+#
+#  La copie est exclue du dépôt par .gitignore : elle contient vos domaines
+#  d'instances, qui n'ont pas à être publiés.
+#
+#  Usage :  ./apply-config.sh                 # tout appliquer
+#           ./apply-config.sh --dry-run       # afficher sans rien faire
+#           ./apply-config.sh --flags-only    # seulement les flags
+#           ./apply-config.sh --apps-only     # seulement les apps
+# =============================================================================
+
+
+# --- Accès à l'API Bender ----------------------------------------------------
+# Le token N'EST PAS ici : il vit dans le fichier « .bender-token », exclu du
+# dépôt par .gitignore. Pour l'installer :
+#     cp .bender-token.example .bender-token   puis y coller le token
+# Token récupérable sur https://bender.cozycloud.cc/
+#   -> Profile -> "Personal API token"
+#
+# Ordre de priorité : variable d'environnement BENDER_TOKEN, puis le fichier
+# .bender-token, puis la clé « token » ci-dessous si on l'ajoute (déconseillé).
+bender:
+  env: prod
+
+# Note : les instances sont traitées les unes après les autres. Un mode
+# parallèle a été implémenté, mesuré, puis retiré — l'API Bender sérialise les
+# requêtes côté serveur, donc ça n'apportait rien. Chiffres dans
+# cozy-app-bender-updater/README.md, section « Why this is sequential ».
+
+
+# --- Liste des instances -----------------------------------------------------
+# Chaque flag et chaque app ci-dessous est appliqué à TOUTES ces instances.
+# Commenter une ligne avec « # » pour l'exclure temporairement.
+instances:
+  - inst1.example.com
+  - inst2.example.com
+  # - inst3.example.com
+
+
+# --- Liste des flags et leur valeur à positionner ----------------------------
+# Format :  nom.du.flag: valeur
+# La valeur peut être un booléen (true / false), un nombre, ou du texte.
+# Mettre ~ (null) pour SUPPRIMER le flag de l'instance.
+flags:
+  cozy.assistant.enabled: true
+  drive.scribe.enabled: true
+  # une.valeur.texte: "bonjour"
+  # un.flag.a.supprimer: ~
+
+
+# --- Liste des apps et leur slug à déployer ou mettre à jour -----------------
+# Chaque app indique OÙ prendre le code, de l'une des deux façons suivantes :
+#
+#   a) raccourci GitHub :
+#        - slug:   nom de l'app sur l'instance
+#          repo:   organisation/dépôt GitHub
+#          branch: branche à déployer          (optionnel, défaut : build)
+#
+#   b) source complète, utilisée telle quelle — pour un registry ou un dépôt
+#      hébergé ailleurs que sur GitHub :
+#        - slug:   nom de l'app sur l'instance
+#          source: registry://drive/stable
+#                  git://git.example.org/some/app.git#main
+#
+# Dans les deux cas :
+#          force:  true / false                (optionnel, défaut : true)
+#
+# Attention : « force: true » est refusé par un token personnel standard
+# (« You are not authorized to force application update. »). Mettre false.
+apps:
+
+  # a) raccourci GitHub
+  - slug:   home
+    repo:   cozy/cozy-home
+    branch: build
+    force:  false
+
+  # b) source complète : registry, ou dépôt hébergé ailleurs que sur GitHub
+  - slug:   drive
+    source: registry://drive/stable
+    force:  false

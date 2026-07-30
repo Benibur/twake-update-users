@@ -1,0 +1,12 @@
+# Token personnel de l'API Bender : ne doit jamais être versionné.
+.bender-token
+
+# Configuration locale : contient les domaines des instances ciblées.
+# Le modèle à copier est Liste-instances-flags-applications.example.yml.
+Liste-instances-flags-applications.yml
+
+# Ancien fichier d'entrée, remplacé par le YAML (contient aussi des domaines).
+Liste-instances-flags-applications.md
+
+# Anciennes versions des scripts, non utilisées (contiennent des domaines).
+old/
