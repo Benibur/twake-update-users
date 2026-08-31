@@ -6,13 +6,13 @@ flags* et de déploiements d'applications, via l'API
 
 Tout est décrit dans un unique fichier de configuration lisible :
 `Liste-instances-flags-applications.yml`, à créer depuis le modèle fourni
-(`…example.yml`). Le script `apply-config.sh` le lit et appelle les deux scripts
+(`Liste-instances-flags-applications.example.yml`). Le script `apply-config.sh` le lit et appelle les deux scripts
 unitaires du dépôt :
 
-| Script appelé | Rôle |
-| --- | --- |
-| `cozy-flags-bender-updater/update-flag-bender.sh` | positionne un flag sur les instances |
-| `cozy-app-bender-updater/update-app-bender.sh` | déploie / met à jour une app sur les instances |
+| Script appelé                                     | Rôle                                           |
+| ------------------------------------------------- | ---------------------------------------------- |
+| `cozy-flags-bender-updater/update-flag-bender.sh` | positionne un flag sur les instances           |
+| `cozy-app-bender-updater/update-app-bender.sh`    | déploie / met à jour une app sur les instances |
 
 Chaque flag et chaque app est appliqué à **toutes** les instances listées, une
 instance après l'autre. Le traitement est volontairement séquentiel : un mode
@@ -63,13 +63,13 @@ Il est résolu dans cet ordre :
 
 ### Options
 
-| Option | Effet |
-| --- | --- |
+| Option                   | Effet                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------- |
 | `-c`, `--config FICHIER` | fichier de configuration à utiliser (défaut : `Liste-instances-flags-applications.yml`) |
-| `-n`, `--dry-run` | affiche les commandes qui seraient exécutées, sans rien modifier |
-| `--flags-only` | n'applique que les flags |
-| `--apps-only` | ne déploie que les apps |
-| `-h`, `--help` | affiche l'aide |
+| `-n`, `--dry-run`        | affiche les commandes qui seraient exécutées, sans rien modifier                        |
+| `--flags-only`           | n'applique que les flags                                                                |
+| `--apps-only`            | ne déploie que les apps                                                                 |
+| `-h`, `--help`           | affiche l'aide                                                                          |
 
 ## Le fichier de configuration
 
@@ -88,6 +88,7 @@ instances:
 flags:
   cozy.assistant.enabled: true
   drive.scribe.enabled: true
+  apps.sort: ["mail", "calendar", "drive"]
 
 # --- Liste des apps et leur slug à déployer ou mettre à jour ---
 apps:
@@ -103,11 +104,11 @@ apps:
 
 ### `bender`
 
-| Clé | Obligatoire | Description |
-| --- | --- | --- |
-| `env` | oui | environnement Bender, p. ex. `prod` |
-| `context` | non | contexte appliqué à tous les flags (omis par défaut) |
-| `token` | non | token de l'API — **à ne pas utiliser**, voir [Où vit le token](#où-vit-le-token) |
+| Clé       | Obligatoire | Description                                                                      |
+| --------- | ----------- | -------------------------------------------------------------------------------- |
+| `env`     | oui         | environnement Bender, p. ex. `prod`                                              |
+| `context` | non         | contexte appliqué à tous les flags (omis par défaut)                             |
+| `token`   | non         | token de l'API — **à ne pas utiliser**, voir [Où vit le token](#où-vit-le-token) |
 
 ### `instances`
 
@@ -115,14 +116,48 @@ Liste des domaines cibles, un par ligne. Ne doit pas être vide.
 
 ### `flags`
 
-Un couple `nom.du.flag: valeur` par ligne. La valeur peut être :
+Un couple `nom.du.flag: valeur` par ligne. **La valeur garde son type YAML
+jusqu'à l'instance** : elle est convertie en JSON et transmise telle quelle à
+l'API, qui la stocke sans la ré-emballer dans une chaîne.
 
-| Écriture YAML | Valeur envoyée |
-| --- | --- |
-| `true` / `false` | booléen |
-| `42` | nombre |
-| `"du texte"` | chaîne |
-| `~` | `null` — **supprime** le flag de l'instance |
+| Écriture YAML                | Valeur posée sur l'instance                 |
+| ---------------------------- | ------------------------------------------- |
+| `true` / `false`             | booléen `true` / `false`                    |
+| `42`                         | nombre `42`                                 |
+| `"du texte"`                 | chaîne `"du texte"`                         |
+| `["mail", "calendar"]`       | tableau `["mail","calendar"]`               |
+| `{max: -1}`                  | objet `{"max":-1}`                          |
+| `null`                       | **supprime** le flag de l'instance          |
+
+`~` — la forme courte de `null` en YAML — reste acceptée pour les fichiers
+existants, mais `null` se lit mieux. En revanche une valeur **laissée vide** est
+refusée : en YAML `un.flag:` vaut aussi `null` et supprimerait donc le flag,
+alors que c'est le plus souvent un nom écrit dont la valeur reste à remplir.
+
+```
+Erreur dans …yml : valeur vide pour le flag 'mon.flag'.
+  Pour SUPPRIMER le flag de l'instance, l'écrire explicitement :
+      mon.flag: null
+  Pour poser une chaîne vide :
+      mon.flag: ""
+```
+
+Les listes et mappings acceptent aussi la notation YAML multi-lignes :
+
+```yaml
+flags:
+  apps.sort:
+    - mail
+    - calendar
+  harvest.accounts:
+    max: -1
+```
+
+⚠️ Avant la version qui préserve les types, tout flag était posé comme une
+**chaîne** (`drive.scribe.enabled` valait `"true"` et non `true`), et une
+suppression posait la chaîne `"null"` au lieu de retirer le flag. Les instances
+déjà configurées gardent ces valeurs : ré-appliquer le fichier de configuration
+les corrige.
 
 ### `apps`
 
@@ -149,13 +184,13 @@ hébergé ailleurs que sur GitHub :
     source: git://git.example.org/some/app.git#main
 ```
 
-| Clé | Obligatoire | Défaut | Description |
-| --- | --- | --- | --- |
-| `slug` | oui | — | nom de l'app sur l'instance, p. ex. `drive` |
-| `repo` | l'un des deux | — | dépôt GitHub **avec son organisation**, p. ex. `cozy/cozy-home` |
-| `source` | l'un des deux | — | URL complète `<schéma>://<…>`, envoyée sans transformation |
-| `branch` | non | `build` | branche à déployer — **uniquement avec `repo`** ; avec `source`, la branche s'indique dans l'URL (`…#main`) |
-| `force` | non | `true` | force la mise à jour ; sans effet lors d'une première installation |
+| Clé      | Obligatoire   | Défaut  | Description                                                                                                 |
+| -------- | ------------- | ------- | ----------------------------------------------------------------------------------------------------------- |
+| `slug`   | oui           | —       | nom de l'app sur l'instance, p. ex. `drive`                                                                 |
+| `repo`   | l'un des deux | —       | dépôt GitHub **avec son organisation**, p. ex. `cozy/cozy-home`                                             |
+| `source` | l'un des deux | —       | URL complète `<schéma>://<…>`, envoyée sans transformation                                                  |
+| `branch` | non           | `build` | branche à déployer — **uniquement avec `repo`** ; avec `source`, la branche s'indique dans l'URL (`…#main`) |
+| `force`  | non           | `true`  | force la mise à jour ; sans effet lors d'une première installation                                          |
 
 Une app absente de l'instance est **installée**, une app déjà présente est **mise
 à jour** : rien à préciser dans le YAML, le script choisit tout seul, instance
@@ -197,6 +232,21 @@ Les deux scripts appelés restent utilisables seuls, pour un cas ponctuel :
 
 Le script distingue les deux formes selon que le 4ᵉ argument contient `://` ou
 non ; `[force]` avance donc d'une position dans la forme « source complète ».
+
+Pour les flags, `<valeur>` s'écrit **en JSON** (le shell n'a pas les types du
+YAML) — penser aux quotes simples pour protéger le JSON du shell :
+
+```bash
+… prod drive.scribe.enabled true            # booléen
+… prod cozy.oauthclients.max -1             # nombre
+… prod visio.embedded-app-url '"https://meet.example.com"'   # chaîne
+… prod apps.sort '["mail","calendar"]'      # tableau
+… prod harvest.accounts '{"max":-1}'        # objet
+… prod un.flag.a.supprimer null             # suppression
+```
+
+Une valeur qui n'est pas du JSON valide est refusée avec un message explicite,
+avant tout appel réseau.
 
 ## Arborescence
 

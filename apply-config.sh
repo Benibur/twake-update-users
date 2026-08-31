@@ -77,10 +77,51 @@ try:
 except ImportError:
     sys.exit("Erreur : le module python 'yaml' est requis (pip install pyyaml).")
 
+
+class _EmptyValue:
+    """Valeur absente : « mon.flag: » sans rien après.
+
+    PyYAML ramène « mon.flag: », « mon.flag: null » et « mon.flag: ~ » au même
+    None. On distingue le premier cas pour refuser une suppression accidentelle
+    (un nom de flag écrit, la valeur oubliée). Faux booléen, pour qu'une section
+    vide (« flags: » suivi de commentaires seuls) reste équivalente à None.
+    """
+
+    def __bool__(self):
+        return False
+
+    def __repr__(self):
+        return "(valeur vide)"
+
+
+EMPTY = _EmptyValue()
+
+
+class ConfigLoader(yaml.SafeLoader):
+    """SafeLoader qui marque les valeurs vides au lieu de les fondre dans None."""
+
+
+ConfigLoader.add_constructor(
+    "tag:yaml.org,2002:null",
+    lambda loader, node: EMPTY if node.value == "" else None,
+)
+
+
+def has_empty(value):
+    """Vrai si la valeur — ou l'un de ses éléments — a été laissée vide."""
+    if value is EMPTY:
+        return True
+    if isinstance(value, dict):
+        return any(has_empty(k) or has_empty(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(has_empty(v) for v in value)
+    return False
+
+
 path = sys.argv[1]
 try:
     with open(path, encoding="utf-8") as fh:
-        cfg = yaml.safe_load(fh)
+        cfg = yaml.load(fh, Loader=ConfigLoader)
 except yaml.YAMLError as exc:
     sys.exit(f"Erreur : YAML invalide dans {path} :\n{exc}")
 
@@ -128,9 +169,28 @@ for name, value in flags.items():
     name = str(name).strip()
     if not name:
         fail("nom de flag vide.")
-    # L'API attend la valeur sous forme de texte JSON ("true", "42", "\"abc\"").
-    # null -> "null" supprime le flag, conformément à update-flag-bender.sh.
-    flag_lines.append(f"{name}{SEP}{json.dumps(value)}")
+    # Une valeur laissée vide vaut null en YAML, donc supprimerait le flag sans
+    # que ce soit demandé. On exige que la suppression soit écrite noir sur blanc.
+    if value is EMPTY:
+        fail(f"valeur vide pour le flag '{name}'.\n"
+             f"  Pour SUPPRIMER le flag de l'instance, l'écrire explicitement :\n"
+             f"      {name}: null\n"
+             f"  Pour poser une chaîne vide :\n"
+             f'      {name}: ""')
+    if has_empty(value):
+        fail(f"valeur incomplète pour le flag '{name}' : {value!r}.\n"
+             f"  Un élément a été laissé vide ; le compléter, ou écrire null "
+             f"pour un null JSON.")
+    # La valeur YAML est convertie en JSON et transmise telle quelle : une liste
+    # YAML devient un tableau JSON, un mapping un objet, et le flag garde donc
+    # son type sur l'instance. null supprime le flag (cf. update-flag-bender.sh).
+    try:
+        encoded = json.dumps(value)
+    except TypeError:
+        fail(f"valeur non convertible en JSON pour le flag '{name}' : {value!r}. "
+             f"Les dates YAML non quotées en font partie : entourer la valeur de "
+             f"guillemets pour en faire une chaîne.")
+    flag_lines.append(f"{name}{SEP}{encoded}")
 
 # -- apps ---------------------------------------------------------------------
 apps = cfg.get("apps") or []

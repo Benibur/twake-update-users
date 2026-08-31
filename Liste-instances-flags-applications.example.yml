@@ -44,13 +44,24 @@ instances:
 
 # --- Liste des flags et leur valeur à positionner ----------------------------
 # Format :  nom.du.flag: valeur
-# La valeur peut être un booléen (true / false), un nombre, ou du texte.
-# Mettre ~ (null) pour SUPPRIMER le flag de l'instance.
+# La valeur garde son type YAML jusqu'à l'instance : booléen (true / false),
+# nombre, texte, mais aussi liste et mapping, qui deviennent respectivement un
+# tableau et un objet JSON.
+#   un.flag.booleen: true
+#   un.flag.texte:   "bonjour"
+#   un.flag.liste:   ["mail", "calendar"]
+#   un.flag.objet:   {max: -1}
+# Mettre null pour SUPPRIMER le flag de l'instance :
+#   un.flag.obsolete: null
+# Une valeur laissée vide (« un.flag: » sans rien après) est refusée, pour
+# qu'une suppression ne passe jamais par un simple oubli.
 flags:
   cozy.assistant.enabled: true
   drive.scribe.enabled: true
   # une.valeur.texte: "bonjour"
-  # un.flag.a.supprimer: ~
+  # apps.sort: ["mail", "calendar", "drive"]
+  # harvest.accounts: {max: -1}
+  # un.flag.a.supprimer: null
 
 
 # --- Liste des apps et leur slug à déployer ou mettre à jour -----------------
